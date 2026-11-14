@@ -67,10 +67,10 @@ export default function ChatApp() {
   // Initial load from Persistent DB (IndexedDB + LocalStorage fallback)
   useEffect(() => {
     async function loadData() {
-      // 1. Instant local render (0ms)
+      // 1. Instant local render per user (0ms)
       const [loadedSettings, loadedConversations] = await Promise.all([
-        db.getSettings(),
-        db.getAllConversations(),
+        db.getSettings(currentUserId),
+        db.getAllConversations(currentUserId),
       ]);
       const loadedActiveId = getSavedActiveId();
 
@@ -81,6 +81,8 @@ export default function ChatApp() {
         setActiveId(loadedActiveId);
       } else if (loadedConversations.length > 0) {
         setActiveId(loadedConversations[0].id);
+      } else {
+        setActiveId(null);
       }
 
       setIsLoaded(true);
@@ -98,30 +100,20 @@ export default function ChatApp() {
         const cloud = await getCloudStatus();
         setNeonConnected(cloud.neonConnected);
 
-        // If Neon is online, pull cloud records and merge
+        // If Neon is online, pull this user's cloud records
         if (cloud.neonConnected && currentUserId) {
           const cloudData = await pullCloudData(currentUserId);
-          if (cloudData?.conversations && cloudData.conversations.length > 0) {
-            setConversations((prevLocal) => {
-              const map = new Map<string, Conversation>();
-              prevLocal.forEach((c) => map.set(c.id, c));
-              cloudData.conversations!.forEach((cloudC) => {
-                const localC = map.get(cloudC.id);
-                if (!localC || (cloudC.updatedAt || 0) > (localC.updatedAt || 0)) {
-                  map.set(cloudC.id, cloudC);
-                }
-              });
-              const merged = Array.from(map.values()).sort(
-                (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
-              );
-              db.saveAllConversations(merged);
-              return merged;
-            });
+          if (cloudData?.conversations && Array.isArray(cloudData.conversations)) {
+            setConversations(cloudData.conversations);
+            db.saveAllConversations(cloudData.conversations, currentUserId);
+            if (cloudData.conversations.length > 0) {
+              setActiveId(cloudData.conversations[0].id);
+            }
           }
 
           if (cloudData?.settings) {
-            setSettings((prev) => ({ ...prev, ...cloudData.settings }));
-            db.saveSettings({ ...loadedSettings, ...cloudData.settings });
+            setSettings(cloudData.settings);
+            db.saveSettings(cloudData.settings, currentUserId);
           }
         }
       } catch (e) {
@@ -134,9 +126,9 @@ export default function ChatApp() {
   // Save changes to Persistent DB whenever conversations change
   useEffect(() => {
     if (isLoaded) {
-      db.saveAllConversations(conversations);
+      db.saveAllConversations(conversations, currentUserId);
     }
-  }, [conversations, isLoaded]);
+  }, [conversations, isLoaded, currentUserId]);
 
   // Save activeId
   useEffect(() => {
@@ -243,7 +235,7 @@ export default function ChatApp() {
       }
       return updated;
     });
-    db.deleteConversation(id);
+    db.deleteConversation(id, currentUserId);
     if (neonConnected) {
       deleteConversationFromCloud(currentUserId, id).catch(() => {});
     }
@@ -287,7 +279,7 @@ export default function ChatApp() {
   // Save Settings
   const handleSaveSettings = (newSettings: Settings) => {
     setSettings(newSettings);
-    db.saveSettings(newSettings);
+    db.saveSettings(newSettings, currentUserId);
     checkConnection(newSettings);
     if (neonConnected) {
       pushSettingsToCloud(currentUserId, newSettings).catch(() => {});
@@ -298,7 +290,7 @@ export default function ChatApp() {
   const handleClearAllChats = () => {
     setConversations([]);
     setActiveId(null);
-    db.clearAllConversations();
+    db.clearAllConversations(currentUserId);
     if (neonConnected) {
       clearAllConversationsFromCloud(currentUserId).catch(() => {});
     }

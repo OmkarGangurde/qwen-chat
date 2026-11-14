@@ -2,7 +2,7 @@ import { Conversation, Settings } from '@/types';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from './constants';
 
 const DB_NAME = 'QwenChatStudioDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORES = {
   CONVERSATIONS: 'conversations',
   SETTINGS: 'settings',
@@ -33,105 +33,104 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
-// Database helper operations
+function getUserKey(base: string, userId?: string): string {
+  if (!userId || userId === 'default' || userId === 'usr_local_omkar') {
+    return base;
+  }
+  return `${base}_${userId}`;
+}
+
+// Database helper operations with Multi-User isolation support
 export const db = {
-  async getAllConversations(): Promise<Conversation[]> {
+  async getAllConversations(userId: string = 'default'): Promise<Conversation[]> {
+    const storageKey = getUserKey(STORAGE_KEYS.CONVERSATIONS, userId);
     try {
       const idb = await openDB();
       return new Promise((resolve) => {
         const tx = idb.transaction(STORES.CONVERSATIONS, 'readonly');
         const store = tx.objectStore(STORES.CONVERSATIONS);
-        const req = store.getAll();
+        const req = store.get(storageKey);
         req.onsuccess = () => {
-          const list = req.result as Conversation[];
-          if (Array.isArray(list) && list.length > 0) {
-            // Sort by updatedAt descending
+          if (req.result && Array.isArray(req.result.data)) {
+            const list = req.result.data as Conversation[];
             list.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
             resolve(list);
           } else {
-            // Fallback to localStorage
-            resolve(getFromLocalStorage(STORAGE_KEYS.CONVERSATIONS, []));
+            // Fallback: check legacy flat store or localStorage
+            const fallback = getFromLocalStorage(storageKey, []);
+            resolve(fallback);
           }
         };
-        req.onerror = () => resolve(getFromLocalStorage(STORAGE_KEYS.CONVERSATIONS, []));
+        req.onerror = () => resolve(getFromLocalStorage(storageKey, []));
       });
     } catch {
-      return getFromLocalStorage(STORAGE_KEYS.CONVERSATIONS, []);
+      return getFromLocalStorage(storageKey, []);
     }
   },
 
-  async saveConversation(conv: Conversation): Promise<void> {
-    saveToLocalStorageItem(conv);
-    try {
-      const idb = await openDB();
-      const tx = idb.transaction(STORES.CONVERSATIONS, 'readwrite');
-      tx.objectStore(STORES.CONVERSATIONS).put(conv);
-    } catch (e) {
-      console.warn('IndexedDB write error, saved to localStorage fallback:', e);
-    }
-  },
-
-  async saveAllConversations(convs: Conversation[]): Promise<void> {
+  async saveAllConversations(convs: Conversation[], userId: string = 'default'): Promise<void> {
     if (typeof window === 'undefined') return;
+    const storageKey = getUserKey(STORAGE_KEYS.CONVERSATIONS, userId);
     try {
-      localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(convs));
+      localStorage.setItem(storageKey, JSON.stringify(convs));
       const idb = await openDB();
       const tx = idb.transaction(STORES.CONVERSATIONS, 'readwrite');
       const store = tx.objectStore(STORES.CONVERSATIONS);
-      store.clear();
-      convs.forEach((c) => store.put(c));
+      store.put({ id: storageKey, data: convs });
     } catch (e) {
-      console.warn('Failed to sync conversations to IndexedDB:', e);
+      console.warn('Failed to sync user conversations to IndexedDB:', e);
     }
   },
 
-  async deleteConversation(id: string): Promise<void> {
-    try {
-      const idb = await openDB();
-      const tx = idb.transaction(STORES.CONVERSATIONS, 'readwrite');
-      tx.objectStore(STORES.CONVERSATIONS).delete(id);
-    } catch {}
+  async deleteConversation(id: string, userId: string = 'default'): Promise<void> {
+    const list = await this.getAllConversations(userId);
+    const updated = list.filter((c) => c.id !== id);
+    await this.saveAllConversations(updated, userId);
   },
 
-  async clearAllConversations(): Promise<void> {
+  async clearAllConversations(userId: string = 'default'): Promise<void> {
     if (typeof window === 'undefined') return;
+    const storageKey = getUserKey(STORAGE_KEYS.CONVERSATIONS, userId);
+    const activeKey = getUserKey(STORAGE_KEYS.ACTIVE_ID, userId);
     try {
-      localStorage.removeItem(STORAGE_KEYS.CONVERSATIONS);
-      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(activeKey);
       const idb = await openDB();
       const tx = idb.transaction(STORES.CONVERSATIONS, 'readwrite');
-      tx.objectStore(STORES.CONVERSATIONS).clear();
+      tx.objectStore(STORES.CONVERSATIONS).delete(storageKey);
     } catch {}
   },
 
-  async getSettings(): Promise<Settings> {
+  async getSettings(userId: string = 'default'): Promise<Settings> {
+    const storageKey = getUserKey(STORAGE_KEYS.SETTINGS, userId);
     try {
       const idb = await openDB();
       return new Promise((resolve) => {
         const tx = idb.transaction(STORES.SETTINGS, 'readonly');
         const store = tx.objectStore(STORES.SETTINGS);
-        const req = store.get('current');
+        const req = store.get(storageKey);
         req.onsuccess = () => {
           if (req.result && req.result.data) {
             resolve({ ...DEFAULT_SETTINGS, ...req.result.data });
           } else {
-            resolve(getFromLocalStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS));
+            resolve(getFromLocalStorage(storageKey, DEFAULT_SETTINGS));
           }
         };
-        req.onerror = () => resolve(getFromLocalStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS));
+        req.onerror = () => resolve(getFromLocalStorage(storageKey, DEFAULT_SETTINGS));
       });
     } catch {
-      return getFromLocalStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+      return getFromLocalStorage(storageKey, DEFAULT_SETTINGS);
     }
   },
 
-  async saveSettings(settings: Settings): Promise<void> {
+  async saveSettings(settings: Settings, userId: string = 'default'): Promise<void> {
     if (typeof window === 'undefined') return;
+    const storageKey = getUserKey(STORAGE_KEYS.SETTINGS, userId);
     try {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(storageKey, JSON.stringify(settings));
       const idb = await openDB();
       const tx = idb.transaction(STORES.SETTINGS, 'readwrite');
-      tx.objectStore(STORES.SETTINGS).put({ id: 'current', data: settings });
+      tx.objectStore(STORES.SETTINGS).put({ id: storageKey, data: settings });
     } catch {}
   },
 };
@@ -147,19 +146,3 @@ function getFromLocalStorage<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-
-function saveToLocalStorageItem(conv: Conversation) {
-  if (typeof window === 'undefined') return;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-    let list: Conversation[] = raw ? JSON.parse(raw) : [];
-    const index = list.findIndex((c) => c.id === conv.id);
-    if (index >= 0) {
-      list[index] = conv;
-    } else {
-      list.unshift(conv);
-    }
-    localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(list));
-  } catch {}
-}
-
