@@ -6,7 +6,7 @@
 - **Cloud Database**: Neon Serverless PostgreSQL (`@neondatabase/serverless`) for multi-user sync.
 - **Authentication**: Auth.js / NextAuth v5 with Google OAuth + Developer local workspace mode.
 - **Model Backend**: Kaggle Notebook running `qwen3.8:27b` via Ollama + Ngrok tunnel.
-- **Live Web Grounding**: Multi-tier smart search router with Serper.dev (2,500 real Google searches) + Tavily AI (deep technical documentation) + DuckDuckGo fallback.
+- **Live Web Grounding**: Multi-tier smart search router (Users can add their own Serper/Tavily keys in Settings; fallback to 100% free DuckDuckGo).
 - **Document Engine**: Executive `.docx` Word & `.md` Markdown artifact generation.
 
 ---
@@ -15,31 +15,32 @@
 
 1. Push this repository to GitHub:
    ```bash
-   git init
    git add .
-   git commit -m "Initial commit of Qwen Chat Studio"
-   git remote add origin https://github.com/YOUR_USERNAME/qwen-chat.git
-   git push -u origin main
+   git commit -m "Configure Vercel deployment"
+   git push origin main
    ```
 2. Import the repository in [Vercel](https://vercel.com/new).
-3. Under **Integrations / Storage**, click **Connect Neon Postgres** (Vercel automatically sets `DATABASE_URL` and `POSTGRES_URL`).
+3. Under **Storage**, click **Connect Database ➔ Neon Postgres** (Vercel automatically provisions and injects `DATABASE_URL` and `POSTGRES_URL`).
 
 ---
 
-## 2. Environment Variables Configuration
+## 2. Environment Variables in Vercel (What is Actually Needed?)
 
-In Vercel **Project Settings ➔ Environment Variables**, set the following:
+You **do NOT** need to paste personal search API keys (Serper/Tavily) into Vercel! In this multi-user app, individual users enter their own keys in the Settings modal, and they are stored securely and privately in Neon PostgreSQL.
 
-| Variable | Description | Default / Example |
-|---|---|---|
-| `NEXT_PUBLIC_DEFAULT_NGROK_URL` | Your Kaggle Ngrok Tunnel URL | `https://35f3-35-196-224-142.ngrok-free.app/v1` |
-| `NEXT_PUBLIC_DEFAULT_MODEL` | Default model identifier | `qwen3.8:27b` |
-| `SERPER_API_KEY` | Google Search JSON API Key | `9b6023bb19215a2ec36a7311535fce972db4fbf0` |
-| `TAVILY_API_KEY` | Tavily AI Web Scraper Key | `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` |
-| `DATABASE_URL` | Neon Postgres Connection String | Injected by Vercel Neon Integration |
-| `AUTH_SECRET` | NextAuth 32-character secret | Generate with `openssl rand -base64 32` |
-| `GOOGLE_CLIENT_ID` | *(Optional)* Google OAuth Client ID | From Google Cloud Console |
-| `GOOGLE_CLIENT_SECRET` | *(Optional)* Google OAuth Secret | From Google Cloud Console |
+### What is Required in Vercel:
+| Variable | Required? | Description | Example / Notes |
+|---|---|---|---|
+| `DATABASE_URL` | **Yes** | Neon Postgres Connection String | Injected automatically by Vercel Neon Integration |
+| `AUTH_SECRET` | **Yes** | NextAuth 32-character secret key | Generate with `openssl rand -base64 32` |
+
+### What is Optional in Vercel:
+| Variable | Required? | Description | Notes |
+|---|---|---|---|
+| `GOOGLE_CLIENT_ID` | Optional | Google OAuth 2.0 Client ID | From Google Cloud Console (for Google login) |
+| `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth 2.0 Client Secret | From Google Cloud Console |
+| `NEXT_PUBLIC_DEFAULT_NGROK_URL` | Optional | Shared fallback Kaggle tunnel | Users can always enter their own in Settings |
+| `NEXT_PUBLIC_DEFAULT_MODEL` | Optional | Default model tag | Default: `qwen3.8:27b` |
 
 ---
 
@@ -90,4 +91,3 @@ ngrok.set_auth_token("YOUR_NGROK_TOKEN")
 tunnel = ngrok.connect(11434, host_header="rewrite")
 print(f"🔗 Base URL: {tunnel.public_url}/v1")
 ```
-

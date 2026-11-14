@@ -548,37 +548,61 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="p-3 space-y-1">
                   <div className="flex justify-between items-center">
                     <span className="text-zinc-300 font-medium">Serper.dev (Google Search API)</span>
-                    <span className="text-[10px] text-emerald-400 font-medium">2,500 Plan Active</span>
+                    {form.serperApiKey ? (
+                      <span className="text-[10px] text-emerald-400 font-medium">Key Configured</span>
+                    ) : (
+                      <a
+                        href="https://serper.dev"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] text-[#0a84ff] hover:underline"
+                      >
+                        Get free key ↗
+                      </a>
+                    )}
                   </div>
                   <input
                     type="password"
                     value={form.serperApiKey || ''}
                     onChange={(e) => setForm({ ...form, serperApiKey: e.target.value })}
-                    placeholder="Serper API key"
+                    placeholder="Enter your personal Serper key (saved to your cloud account)"
                     className="w-full bg-[#121214] border border-white/[0.06] rounded-lg px-2.5 py-1.5 text-zinc-100 font-mono text-[11px] focus:outline-none"
                   />
+                  <p className="text-[10px] text-zinc-500">Stored privately in your Neon cloud user profile</p>
                 </div>
 
                 {/* Tavily AI Key */}
                 <div className="p-3 space-y-1">
                   <div className="flex justify-between items-center">
                     <span className="text-zinc-300 font-medium">Tavily AI (Deep Research & Code)</span>
-                    <span className="text-[10px] text-[#0a84ff] font-medium">1,000 / mo Plan Active</span>
+                    {form.tavilyApiKey ? (
+                      <span className="text-[10px] text-emerald-400 font-medium">Key Configured</span>
+                    ) : (
+                      <a
+                        href="https://tavily.com"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] text-[#0a84ff] hover:underline"
+                      >
+                        Get free key ↗
+                      </a>
+                    )}
                   </div>
                   <input
                     type="password"
                     value={form.tavilyApiKey || ''}
                     onChange={(e) => setForm({ ...form, tavilyApiKey: e.target.value })}
-                    placeholder="tvly-... API key"
+                    placeholder="tvly-... (saved to your cloud account)"
                     className="w-full bg-[#121214] border border-white/[0.06] rounded-lg px-2.5 py-1.5 text-zinc-100 font-mono text-[11px] focus:outline-none"
                   />
+                  <p className="text-[10px] text-zinc-500">Stored privately in your Neon cloud user profile</p>
                 </div>
 
                 {/* DuckDuckGo Indicator */}
                 <div className="p-3 flex items-center justify-between text-zinc-400">
                   <div>
                     <span className="text-zinc-300 font-medium">DuckDuckGo (Free Fallback)</span>
-                    <p className="text-[10.5px] text-zinc-500">100% free, unlimited automatic failover</p>
+                    <p className="text-[10.5px] text-zinc-500">Active when no personal keys are provided (100% free, no key needed)</p>
                   </div>
                   <span className="text-[11px] text-[#30d158] font-medium">Always Ready</span>
                 </div>

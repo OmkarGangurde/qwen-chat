@@ -127,18 +127,19 @@ git push -u origin main
 2. Select the `qwen-chat` repository and click **Import**.
 3. Under **Storage**, click **Connect Database ➔ Neon Postgres** (Vercel automatically provisions and injects `DATABASE_URL` and `POSTGRES_URL`).
 
-### 3. Configure Environment Variables
+### 3. Configure Environment Variables in Vercel
 In Vercel **Project Settings ➔ Environment Variables**, configure:
 
-| Variable | Description | Example / Default |
-|---|---|---|
-| `AUTH_SECRET` | NextAuth 32-character secret key | `openssl rand -base64 32` |
-| `NEXT_PUBLIC_DEFAULT_NGROK_URL` | Your Kaggle Ngrok Tunnel URL | `https://xxxx.ngrok-free.app/v1` |
-| `NEXT_PUBLIC_DEFAULT_MODEL` | Default model tag | `qwen3.8:27b` |
-| `SERPER_API_KEY` | Google Search API Key | `your_serper_key` |
-| `TAVILY_API_KEY` | Tavily AI Web Scraper Key | `tvly-xxxx` |
-| `GOOGLE_CLIENT_ID` | *(Optional)* Google OAuth Client ID | `your_google_client_id` |
-| `GOOGLE_CLIENT_SECRET` | *(Optional)* Google OAuth Secret | `your_google_client_secret` |
+| Variable | Required? | Description | Example / Notes |
+|---|---|---|---|
+| `DATABASE_URL` | **Yes** | Neon Serverless PostgreSQL | Automatically injected by Vercel Neon integration |
+| `AUTH_SECRET` | **Yes** | NextAuth 32-character secret | Generate with `openssl rand -base64 32` |
+| `GOOGLE_CLIENT_ID` | Optional | Google OAuth 2.0 Client ID | For Google login button |
+| `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth 2.0 Secret | For Google login button |
+| `NEXT_PUBLIC_DEFAULT_NGROK_URL` | Optional | Shared fallback Kaggle URL | Users can set their own in Settings |
+| `NEXT_PUBLIC_DEFAULT_MODEL` | Optional | Default model tag | Default: `qwen3.8:27b` |
+
+> **Note on Search Keys**: You do **not** need to add personal Serper or Tavily keys in Vercel. Users enter their own keys in the Settings modal (stored securely in Neon DB per user). If omitted, the app automatically defaults to DuckDuckGo for free web grounding.
 
 ---
 
