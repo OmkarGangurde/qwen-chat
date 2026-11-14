@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #000000;
+  --surface-primary: #121214;
+  --surface-secondary: #1c1c1e;
+  --surface-tertiary: #2c2c2e;
+  --separator: rgba(255, 255, 255, 0.08);
+  --foreground: #f5f5f7;
+  --foreground-secondary: #86868b;
+  --accent-blue: #0a84ff;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  color: var(--foreground);
+  background-color: var(--background);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: -0.011em;
+}
+
+/* iOS-style minimal scrollbars */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Clean macOS Xcode style syntax theme */
+pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0.85rem 1rem;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.hljs {
+  color: #e5e5e7;
+  background: transparent;
+}
+
+.hljs-keyword,
+.hljs-selector-tag {
+  color: #ff375f;
+  font-weight: 500;
+}
+
+.hljs-string,
+.hljs-title,
+.hljs-attribute {
+  color: #30d158;
+}
+
+.hljs-function,
+.hljs-title.function_ {
+  color: #64d2ff;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #636366;
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #ffd60a;
+}
+
+.hljs-variable,
+.hljs-params {
+  color: #ff9f0a;
+}
+
+.hljs-type,
+.hljs-class .hljs-title {
+  color: #bf5af2;
+}
+
+/* Refined typography scale for prose */
+.prose {
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+  color: #e5e5e7 !important;
+}
+
+.prose p {
+  margin-top: 0.5em !important;
+  margin-bottom: 0.5em !important;
+}
+
+.prose pre {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+.prose code {
+  color: #64d2ff !important;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
