@@ -31,7 +31,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   user,
   neonConnected = false,
 }) => {
-  const userInitials = (user?.name || 'Omkar')[0].toUpperCase();
+  const userInitials = (user?.name || user?.email || 'Guest')[0].toUpperCase();
 
   return (
     <header className="h-11 border-b border-white/[0.06] bg-black/60 backdrop-blur-xl px-3 flex items-center justify-between sticky top-0 z-20 select-none">

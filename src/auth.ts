@@ -24,8 +24,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: 'Email', type: 'email' },
       },
       async authorize(credentials) {
-        const email = (credentials?.email as string)?.trim() || 'developer@antigravity.ai';
-        const name = (credentials?.name as string)?.trim() || 'Omkar';
+        const rawEmail = (credentials?.email as string)?.trim().toLowerCase();
+        const email = rawEmail || 'developer@antigravity.ai';
+        const rawName = (credentials?.name as string)?.trim();
+        const name = rawName || email.split('@')[0] || 'User';
         const id = 'usr_' + Buffer.from(email).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
 
         return {

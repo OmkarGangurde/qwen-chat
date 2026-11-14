@@ -57,8 +57,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [cloudStatus, setCloudStatus] = useState<CloudStatus | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
-  const [customName, setCustomName] = useState('Omkar');
-  const [customEmail, setCustomEmail] = useState('omkar@antigravity.ai');
+  const [customName, setCustomName] = useState('');
+  const [customEmail, setCustomEmail] = useState('');
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   // Load cloud status & sync form on modal open
   useEffect(() => {
@@ -77,6 +79,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setCloudStatus(status);
     } catch (e) {
       console.warn('Failed to fetch cloud status:', e);
+    }
+  };
+
+  const handleCredentialsSignIn = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const emailToUse = customEmail.trim().toLowerCase();
+    if (!emailToUse || !emailToUse.includes('@')) {
+      setAuthError('Please enter a valid email address');
+      return;
+    }
+    setIsAuthenticating(true);
+    setAuthError(null);
+    try {
+      const res = await signIn('credentials', {
+        name: customName.trim() || emailToUse.split('@')[0],
+        email: emailToUse,
+        redirect: false,
+      });
+      if (res?.error) {
+        setAuthError(res.error);
+      } else {
+        await refreshCloudStatus();
+        window.location.reload();
+      }
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Sign in failed');
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsAuthenticating(true);
+    try {
+      await signOut({ redirect: false });
+      window.location.reload();
+    } catch (err) {
+      console.warn('Sign out error:', err);
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
@@ -254,92 +296,151 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'account' && (
             <div className="space-y-3">
               {/* Profile Card */}
-              <div className="rounded-xl bg-[#1c1c1e] border border-white/[0.06] p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    {session?.user?.image ? (
-                      <img
-                        src={session.user.image}
-                        alt="User Avatar"
-                        className="w-11 h-11 rounded-full border border-white/10 object-cover"
-                      />
-                    ) : (
-                      <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] flex items-center justify-center text-white text-base font-semibold shadow-inner">
-                        {(session?.user?.name || customName || 'U')[0].toUpperCase()}
+              <div className="rounded-xl bg-[#1c1c1e] border border-white/[0.06] p-4 space-y-4">
+                {session?.user ? (
+                  /* Signed In State */
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        {session.user.image ? (
+                          <img
+                            src={session.user.image}
+                            alt="User Avatar"
+                            className="w-12 h-12 rounded-full border border-white/10 object-cover"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] flex items-center justify-center text-white text-base font-semibold shadow-inner">
+                            {(session.user.name || session.user.email || 'U')[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="text-[14px] font-semibold text-white">
+                            {session.user.name || 'User'}
+                          </h3>
+                          <p className="text-[11.5px] text-zinc-400">
+                            {session.user.email}
+                          </p>
+                          <span className="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[#30d158]/10 text-[#30d158] border border-[#30d158]/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#30d158]" />
+                            <span>Signed In — Cloud Sync Active</span>
+                          </span>
+                        </div>
                       </div>
-                    )}
-                    <div>
-                      <h3 className="text-[13.5px] font-semibold text-white">
-                        {session?.user?.name || `${customName} (Local Admin)`}
-                      </h3>
-                      <p className="text-[11px] text-zinc-400">
-                        {session?.user?.email || customEmail}
-                      </p>
-                      <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] bg-white/5 text-zinc-300">
-                        {session?.user ? 'Google / OAuth Account' : 'Local Developer Workspace'}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div>
-                    {session?.user ? (
                       <button
-                        onClick={() => signOut()}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium transition-colors"
+                        onClick={handleSignOut}
+                        disabled={isAuthenticating}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium transition-colors"
                       >
-                        <LogOut className="w-3 h-3" />
+                        <LogOut className="w-3.5 h-3.5" />
                         <span>Sign Out</span>
                       </button>
-                    ) : (
-                      <button
-                        onClick={() => signIn('google')}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-black hover:bg-zinc-200 text-[11px] font-semibold transition-colors shadow"
-                      >
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
-                          <path
-                            fill="#4285F4"
-                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                          />
-                        </svg>
-                        <span>Sign in with Google</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {!session?.user && (
-                  <div className="pt-2 border-t border-white/[0.04] space-y-2">
-                    <p className="text-[11px] text-zinc-400">
-                      Switch or personalize your local user profile name:
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={customName}
-                        onChange={(e) => setCustomName(e.target.value)}
-                        placeholder="Your Name (e.g. Omkar)"
-                        className="bg-[#121214] border border-white/[0.06] rounded-lg px-2.5 py-1.5 text-zinc-100 text-[11px] focus:outline-none"
-                      />
-                      <input
-                        type="email"
-                        value={customEmail}
-                        onChange={(e) => setCustomEmail(e.target.value)}
-                        placeholder="Email (e.g. omkar@work.com)"
-                        className="bg-[#121214] border border-white/[0.06] rounded-lg px-2.5 py-1.5 text-zinc-100 text-[11px] focus:outline-none"
-                      />
                     </div>
+
+                    <div className="pt-2 border-t border-white/[0.04] text-[11px] text-zinc-400">
+                      Your conversations, personal API keys, and custom engine settings are isolated to this user account and safely stored in Neon PostgreSQL.
+                    </div>
+                  </div>
+                ) : (
+                  /* Unauthenticated / Sign In Form */
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-[13.5px] font-semibold text-white">
+                          Sign In / Enter Workspace
+                        </h3>
+                        <p className="text-[11px] text-zinc-400 mt-0.5">
+                          Log in to sync your chats across devices and isolate your personal API keys.
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-400 border border-white/5">
+                        Guest / Local
+                      </span>
+                    </div>
+
+                    <form onSubmit={handleCredentialsSignIn} className="space-y-2.5 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10.5px] text-zinc-400 mb-1">
+                            Your Name
+                          </label>
+                          <input
+                            type="text"
+                            value={customName}
+                            onChange={(e) => setCustomName(e.target.value)}
+                            placeholder="e.g. Omkar"
+                            className="w-full bg-[#121214] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-zinc-100 text-[11px] focus:outline-none focus:border-[#0a84ff]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] text-zinc-400 mb-1">
+                            Email Address <span className="text-[#0a84ff]">*</span>
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={customEmail}
+                            onChange={(e) => setCustomEmail(e.target.value)}
+                            placeholder="e.g. omkar@example.com"
+                            className="w-full bg-[#121214] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-zinc-100 text-[11px] focus:outline-none focus:border-[#0a84ff]"
+                          />
+                        </div>
+                      </div>
+
+                      {authError && (
+                        <p className="text-[11px] text-[#ff453a]">{authError}</p>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                        <button
+                          type="submit"
+                          disabled={isAuthenticating}
+                          className="flex-1 py-1.5 px-3 rounded-lg bg-[#0a84ff] hover:bg-[#0071e3] text-white text-[11px] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow"
+                        >
+                          {isAuthenticating ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Authenticating...</span>
+                            </>
+                          ) : (
+                            <>
+                              <LogIn className="w-3.5 h-3.5" />
+                              <span>Sign In with Email</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => signIn('google')}
+                          className="py-1.5 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-zinc-200 text-[11px] font-medium transition-colors flex items-center justify-center gap-1.5 border border-white/10"
+                        >
+                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                            <path
+                              fill="#4285F4"
+                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                            />
+                          </svg>
+                          <span>Google Sign In</span>
+                        </button>
+                      </div>
+
+                      <p className="text-[10px] text-zinc-500 pt-1">
+                        Returning users: enter your registered email to immediately resume your chats. No duplicate accounts will ever be created.
+                      </p>
+                    </form>
                   </div>
                 )}
               </div>

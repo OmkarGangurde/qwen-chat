@@ -48,10 +48,12 @@ export default function ChatApp() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Active user identifier
+  // Active user identifier (deterministic per email)
   const currentUserId =
     session?.user?.id ||
-    (session?.user?.email ? 'usr_' + btoa(session.user.email).slice(0, 16) : 'usr_local_omkar');
+    (session?.user?.email
+      ? 'usr_' + btoa(session.user.email.toLowerCase()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 20)
+      : 'usr_local_omkar');
 
   // Active conversation object
   const activeConversation = conversations.find((c) => c.id === activeId) || null;
