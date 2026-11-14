@@ -236,7 +236,7 @@ export async function POST(req: NextRequest) {
       .slice(0, 5)
       .map(
         (r, i) =>
-          `[Source ${i + 1}]: ${r.title}\nURL: ${r.url}\nSummary: ${r.snippet}`
+          `[Source ${i + 1}]: ${r.title}\nURL: ${r.url}\nSummary: ${(r.snippet || '').trim().slice(0, 1200)}`
       )
       .join('\n\n');
 

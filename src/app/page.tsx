@@ -456,14 +456,34 @@ export default function ChatApp() {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith(':')) continue;
 
+            let dataStr = trimmed;
             if (trimmed.startsWith('data: ')) {
-              const dataStr = trimmed.slice(6);
-              if (dataStr === '[DONE]') {
-                break;
-              }
-              try {
-                const parsed = JSON.parse(dataStr);
-                const delta = parsed.choices?.[0]?.delta?.content || '';
+              dataStr = trimmed.slice(6).trim();
+            }
+
+            if (dataStr === '[DONE]') {
+              break;
+            }
+
+            try {
+              const parsed = JSON.parse(dataStr);
+
+              if (parsed.error) {
+                const errMsg =
+                  typeof parsed.error === 'string'
+                    ? parsed.error
+                    : parsed.error.message || JSON.stringify(parsed.error);
+                accumulatedText += `\n\n⚠️ **Model Stream Error:** ${errMsg}`;
+              } else {
+                // Support OpenAI delta format, reasoning models (QwQ / DeepSeek), and Ollama native stream format
+                const delta =
+                  parsed.choices?.[0]?.delta?.content ??
+                  parsed.choices?.[0]?.delta?.reasoning_content ??
+                  parsed.choices?.[0]?.text ??
+                  parsed.message?.content ??
+                  parsed.response ??
+                  '';
+
                 if (delta) {
                   accumulatedText += delta;
                   // Update message in state
@@ -481,9 +501,9 @@ export default function ChatApp() {
                     })
                   );
                 }
-              } catch {
-                // Incomplete JSON chunk, will be picked up on next iteration
               }
+            } catch {
+              // Incomplete JSON chunk, will be picked up on next iteration
             }
           }
         }

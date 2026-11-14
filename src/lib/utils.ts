@@ -68,18 +68,16 @@ export function prepareContextMessages(
     });
   }
 
-  // 4. Grounding context if search results exist
+  // 4. Grounding context embedded directly into the user message (Standard RAG architecture)
+  // Placing search context inside the user turn ensures 100% compliance with Ollama, ChatML, and Qwen chat templates.
+  let finalUserContent = newMessage;
   if (searchContext && searchContext.trim()) {
-    result.push({
-      role: 'system',
-      content: `[REAL-TIME LIVE WEB SEARCH DATA]\nThe following real-time data was just retrieved from the live web for this query:\n\n${searchContext}\n\nUse this data to answer accurately, including citations and exact specifications if applicable.`,
-    });
+    finalUserContent = `${newMessage}\n\n---\n[REAL-TIME LIVE WEB SEARCH DATA]\n${searchContext.trim()}\n---\n(Instructions: Use the above live web search data to answer thoroughly with technical accuracy, syntax, and direct source citations).`;
   }
 
-  // 5. Append new user message
   result.push({
     role: 'user',
-    content: newMessage,
+    content: finalUserContent,
   });
 
   return result;

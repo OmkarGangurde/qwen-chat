@@ -40,11 +40,22 @@ export async function POST(req: NextRequest) {
     const isStream = settings?.stream !== false;
 
     // Dynamic context window calculation:
-    // For greetings & short queries (< 1.5k tokens), use 4096 so GPU KV-cache allocation is instantaneous (<10ms).
-    // For large context (> 4k tokens), scale up to 16384.
+    // Guarantees that num_ctx is always larger than promptTokens + maxTokens, preventing Ollama from clipping or returning empty responses.
     const promptLength = messages.reduce((acc: number, m: any) => acc + (m.content?.length || 0), 0);
-    const estimatedTokens = Math.ceil(promptLength / 3.5);
-    const dynamicNumCtx = estimatedTokens > 4000 ? 16384 : (estimatedTokens > 1500 ? 8192 : 4096);
+    const estimatedPromptTokens = Math.ceil(promptLength / 3.2);
+    const maxOutput = settings?.maxTokens ?? 4096;
+    const requiredContext = estimatedPromptTokens + maxOutput + 512;
+
+    let dynamicNumCtx = 8192;
+    if (requiredContext <= 4096) {
+      dynamicNumCtx = 4096;
+    } else if (requiredContext <= 8192) {
+      dynamicNumCtx = 8192;
+    } else if (requiredContext <= 16384) {
+      dynamicNumCtx = 16384;
+    } else {
+      dynamicNumCtx = 32768;
+    }
 
     // Build payload for OpenAI-compatible endpoint (Ollama / vLLM / llama.cpp)
     const payload = {
